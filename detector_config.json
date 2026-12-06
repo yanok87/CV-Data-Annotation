@@ -1,0 +1,13 @@
+{
+  "data_splits": {
+    "train_videos": ["train_a.mp4", "train_b.mp4", "train_c.mp4"],
+    "validation_videos": ["train_d.mp4"],
+    "final_test_videos": ["eval.mp4"]
+  },
+  "train": {
+    "train_labels_zip": "data/annotations/reviewed/cvat_train_40_reviewed_yolo.zip",
+    "eval_labels_zip": "data/annotations/reviewed/cvat_eval_31_reviewed_yolo.zip",
+    "frames_root": "data/frames",
+    "manifest": "data/frames/manifest.csv"
+  }
+}

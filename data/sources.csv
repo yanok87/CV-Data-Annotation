@@ -1,0 +1,7 @@
+filename,split,source_url
+train_a.mp4,train,https://www.pexels.com/video/8968356/
+train_b.mp4,train,https://www.pexels.com/video/5382494/
+train_c.mp4,train,https://www.pexels.com/video/8457857/
+train_d.mp4,train,https://www.pexels.com/video/3405804/
+eval.mp4,eval,https://www.pexels.com/video/32179597/
+eval_1.mp4,eval,https://www.pexels.com/video/aerial-view-of-urban-traffic-on-busy-highway-35988419/

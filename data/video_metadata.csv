@@ -1,0 +1,7 @@
+filename,split,width,height,avg_fps,duration_s
+train_a.mp4,train,1920,1080,29.970,19.218
+train_b.mp4,train,3840,2160,24.000,31.250
+train_c.mp4,train,3840,2160,23.976,16.892
+train_d.mp4,train,3840,2160,29.970,24.490
+eval.mp4,eval,2160,3840,30.000,30.600
+eval_1.mp4,eval,2160,3840,29.970,31.565

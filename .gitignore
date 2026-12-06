@@ -4,3 +4,10 @@
 __pycache__/
 *.py[cod]
 .DS_Store
+
+/data/raw/
+/data/annotations/
+/data/demos/
+*.pt
+!artifacts/weights/*.pt
+runs/
