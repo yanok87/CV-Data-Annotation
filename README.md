@@ -1,6 +1,6 @@
 # Road Traffic Detection
 
-We built a small single-class **vehicle** detector for short Pexels traffic clips. Big YOLO models were only used to draft labels and as teachers. The model we **ship** is compact **C** (**438,250** parameters) — under the 500k limit. It is not production-ready: on the held-out eval clip at conf 0.25 it barely finds anything (recall ≈ 0.01).
+I built a small single-class **vehicle** detector for short Pexels traffic clips. Big YOLO models were only used to draft labels and as teachers. The model I **ship** is compact **C** (**438,250** parameters) — under the 500k limit. **There is no good final detector here:** C meets the size rule, but it is not usable in practice. On the held-out eval clip at conf 0.25 it almost never finds real cars correctly (recall ≈ 0.01) and mostly outputs false boxes.
 
 Longer notes and side experiments: [Engineering Decision Log](ENGINEERING_DECISION_LOG.md).
 
@@ -17,7 +17,7 @@ Longer notes and side experiments: [Engineering Decision Log](ENGINEERING_DECISI
 
 Lists: [`data/sources.csv`](data/sources.csv), [`data/video_metadata.csv`](data/video_metadata.csv). No clip swaps.
 
-**How we sampled frames** ([`extract_frames.py`](extract_frames.py)): train clips — 10 midpoints each; `eval` — about one frame per second (31); `eval_1` — 10 midpoints (for the far distance band). See [`data/frames/manifest.csv`](data/frames/manifest.csv).
+**How I sampled frames** ([`extract_frames.py`](extract_frames.py)): train clips — 10 midpoints each; `eval` — about one frame per second (31); `eval_1` — 10 midpoints (for the far distance band). See [`data/frames/manifest.csv`](data/frames/manifest.csv).
 
 | Split | Clips | Frames | Reviewed boxes |
 | --- | --- | ---: | ---: |
@@ -43,7 +43,7 @@ All clips are aerial / highway Pexels video. No VisDrone-style ready aerial data
 
 \*Rough counts from pairing boxes by IoU (not a CVAT click log).
 
-The autolabeler often **missed** cars in dense scenes (lots of adds). On `train_c` we also removed some false positives.
+The autolabeler often **missed** cars in dense scenes (lots of adds). On `train_c` I also removed some false positives.
 
 **Eval frames with reviewed GT (green) and C predictions (red):**
 
@@ -55,7 +55,7 @@ The autolabeler often **missed** cars in dense scenes (lots of adds). On `train_
 
 ## 3. Training
 
-We trained five checkpoints on the same project data:
+I trained five checkpoints on the same project data:
 
 | Model | Role | Params |
 | --- | --- | ---: |
@@ -77,11 +77,11 @@ Recipes, epochs, and deltas: [Engineering Decision Log](ENGINEERING_DECISION_LOG
 | C_ft (optional) | 0.44M | 0.0018 | 0.010 | 0.004 |
 | C_aug (optional) | 0.44M | 0.0130 | 0.055 | 0.048 |
 
-### Why we ship model C
+### Why I ship model C
 
-The assignment needs a detector with **fewer than 500,000 parameters**. **A** and **B** are ~57M — useful for labeling and teaching, not for shipping. **C** is the A→B→C compact line that meets the size rule. We do **not** claim it is the most accurate network we tried: **C_ft** / **C_aug** can look a bit better on some splits, but they stay side experiments. Checkpoint, train length, and conf **0.25** were set using **train + validation `train_d` only**; `eval` / `eval_1` are for measuring after the fact.
+The assignment needs a detector with **fewer than 500,000 parameters**. **A** and **B** are ~57M — useful for labeling and teaching, not for shipping. **C** is the A→B→C compact line that meets the size rule. I do **not** claim it is the most accurate network I tried: **C_ft** / **C_aug** can look a bit better on some splits, but they stay side experiments. Checkpoint, train length, and conf **0.25** were set using **train + validation `train_d` only**; `eval` / `eval_1` are for measuring after the fact.
 
-Under the size cap, C is weak. Bigger YOLO still works much better when allowed.
+Under the size cap, C fails as a real detector. Bigger YOLO still works much better when allowed. I ship C only because it is the required compact line — not because it works well.
 
 | Item | Value |
 | --- | --- |
@@ -112,7 +112,7 @@ Optional: `python train_abc_models.py --only C_ft` or build aug data then `--onl
 | AP@0.50 | conf ≥ 0.001, NMS 0.7, imgsz 1280 |
 | Working point | conf 0.25 → precision / recall |
 | Distance near | `eval` (83 boxes) |
-| Distance far | `eval_1` (19 boxes); we added this clip because eval alone had no far band |
+| Distance far | `eval_1` (19 boxes); I added this clip because eval alone had no far band |
 | Distance formula | proxy from box height: `d = 4.5 / (h * 2 * tan(30°))` — **not** real surveyed meters on aerial video |
 
 ## 5. Results
@@ -147,8 +147,10 @@ On `eval_1`, both C and C_ft output **zero** boxes at conf 0.25 (inference did r
 
 ## 6. What next
 
-- If distance bands must mean real meters, shoot a roadside clip with known geometry — our formula is only a size proxy on aerial video.
-- To make the small model useful: more corrected labels, a stronger teacher, or a better compact init — right now C almost never fires at conf 0.25.
+**Bottom line:** this project did **not** produce a usable vehicle detector under 500k params. Model C is what I ship for the size rule; it is not good enough to use.
+
+- For **real meters** in the distance bands, film a roadside clip with known camera geometry. The current formula only guesses distance from box size on aerial video.
+- To give the small model a real chance later: label more frames carefully, train a stronger teacher (B) before distilling, or start the compact net from better weights than random. Right now, at conf 0.25, C almost never finds cars correctly.
 
 **AI help:** Cursor agents helped with scripts, wiring, cleanup, and drafting docs. Numbers come from runs saved as JSON/CSV, not invented by the model.
 
