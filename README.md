@@ -17,7 +17,7 @@ Longer notes and side experiments: [Engineering Decision Log](ENGINEERING_DECISI
 
 Lists: [`data/sources.csv`](data/sources.csv), [`data/video_metadata.csv`](data/video_metadata.csv). No clip swaps.
 
-**How I sampled frames** ([`extract_frames.py`](extract_frames.py)): train clips — 10 midpoints each; `eval` — about one frame per second (31); `eval_1` — 10 midpoints (for the far distance band). See [`data/frames/manifest.csv`](data/frames/manifest.csv).
+**How I sampled frames** ([`scripts/data_prep/extract_frames.py`](scripts/data_prep/extract_frames.py)): train clips — 10 midpoints each; `eval` — about one frame per second (31); `eval_1` — 10 midpoints (for the far distance band). See [`data/frames/manifest.csv`](data/frames/manifest.csv).
 
 | Split | Clips | Frames | Reviewed boxes |
 | --- | --- | ---: | ---: |
@@ -85,7 +85,7 @@ Under the size cap, C fails as a real detector. Bigger YOLO still works much bet
 
 | Item | Value |
 | --- | --- |
-| Architecture | [`detector/yolo_vehicle_compact.yaml`](detector/yolo_vehicle_compact.yaml) |
+| Architecture | [`src/detector/yolo_vehicle_compact.yaml`](src/detector/yolo_vehicle_compact.yaml) |
 | Init | Random (nothing useful transferred from YOLO11x shapes) |
 | Teacher | B hard boxes on train_a/b/c at conf 0.25 → 280 boxes |
 | Params | **438,250** |
@@ -94,14 +94,15 @@ Under the size cap, C fails as a real detector. Bigger YOLO still works much bet
 
 ```bash
 python3.11 -m venv .venv311 && source .venv311/bin/activate
-pip install -r requirements.txt
-python train_abc_models.py          # B then C
-python compare_abc_checkpoints.py
-python eval_distance_bands.py
-python make_eval_demo.py
+pip install -r configs/requirements.txt
+pip install -e .
+python scripts/training/train_abc_models.py          # B then C
+python scripts/evaluation/compare_abc_checkpoints.py
+python scripts/evaluation/eval_distance_bands.py
+python scripts/evaluation/make_eval_demo.py
 ```
 
-Optional: `python train_abc_models.py --only C_ft` or build aug data then `--only C_aug`. Details in the decision log.
+Optional: `python scripts/training/train_abc_models.py --only C_ft` or build aug data then `--only C_aug`. Details in the decision log.
 
 ## 4. Evaluation setup
 
@@ -159,7 +160,8 @@ On `eval_1`, both C and C_ft output **zero** boxes at conf 0.25 (inference did r
 ```bash
 python3.11 -m venv .venv311
 source .venv311/bin/activate
-pip install -r requirements.txt
+pip install -r configs/requirements.txt
+pip install -e .
 ```
 
-Python **3.11.15**; pins in [`requirements.txt`](requirements.txt). Fresh venv install was smoke-tested; full scoring still needs local frames, reviewed labels, and weights.
+Python **3.11.15**; pins in [`configs/requirements.txt`](configs/requirements.txt). Fresh venv install was smoke-tested; full scoring still needs local frames, reviewed labels, and weights.

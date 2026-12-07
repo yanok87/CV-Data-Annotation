@@ -9,7 +9,7 @@ Assumptions (approximate; uncalibrated aerial/highway footage):
   d = L / (h_norm * 2 * tan(FOV_v / 2))
   L = 4.5 m, FOV_v = 60 deg
 
-  python eval_distance_bands.py
+  python scripts/evaluation/eval_distance_bands.py
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -24,11 +25,17 @@ import torch
 from ultralytics import YOLO
 from ultralytics.utils.metrics import ap_per_class, box_iou
 
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+
 from detector.data import load_yolo_labels_from_zip
 from detector.metrics import IOU_MATCH, xywhn_to_xyxy
+from detector.ultralytics_io import predict_opts
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = PROJECT_ROOT
 OUT = ROOT / "runs" / "compare_abc_checkpoints"
 FRAMES = ROOT / "data" / "frames"
 MANIFEST = FRAMES / "manifest.csv"
@@ -108,12 +115,13 @@ def collect_preds(
     model: YOLO, path: Path, *, conf: float
 ) -> list[tuple[float, float, float, float, float]]:
     r0 = model.predict(
-        source=str(path),
-        conf=conf,
-        imgsz=IMGSZ,
-        iou=NMS_IOU,
-        verbose=False,
-        max_det=10000,
+        **predict_opts(
+            source=str(path),
+            conf=conf,
+            imgsz=IMGSZ,
+            iou=NMS_IOU,
+            max_det=10000,
+        )
     )[0]
     if r0.boxes is None or len(r0.boxes) == 0:
         return []

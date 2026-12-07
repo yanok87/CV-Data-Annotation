@@ -4,8 +4,8 @@ Preserves original images. Empty label files mean confirmed zero detections.
 
 From the repository root (venv active):
 
-  python detect_vehicles.py --manifest data/frames/manifest.csv --split train --no-cvat-package
-  python detect_vehicles.py --manifest data/frames/manifest.csv --split eval --no-cvat-package
+  python scripts/data_prep/detect_vehicles.py --manifest data/frames/manifest.csv --split train --no-cvat-package
+  python scripts/data_prep/detect_vehicles.py --manifest data/frames/manifest.csv --split eval --no-cvat-package
 """
 
 from __future__ import annotations
@@ -14,13 +14,20 @@ import argparse
 import csv
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import ultralytics
 from ultralytics import YOLO
 
-ROOT = Path(".")
-CONFIG_PATH = ROOT / "inference_config.json"
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+from detector.ultralytics_io import predict_opts
+
+ROOT = PROJECT_ROOT
+CONFIG_PATH = ROOT / "configs" / "inference_config.json"
 INITIAL_DIR = ROOT / "data" / "annotations" / "initial"
 RUNS_LOG_PATH = INITIAL_DIR / "autolabel_runs.json"
 ANNOTATIONS_DIR = ROOT / "data" / "annotations"
@@ -76,13 +83,14 @@ def write_label_file(path: Path, lines: list[str]) -> None:
 
 def detect_image(model: YOLO, image: Path, device: str, config: dict) -> list[str]:
     results = model.predict(
-        source=str(image),
-        classes=list(config["coco_vehicle_class_ids"]),
-        conf=float(config["conf"]),
-        iou=float(config["iou"]),
-        imgsz=int(config["imgsz"]),
-        device=device,
-        verbose=False,
+        **predict_opts(
+            source=str(image),
+            classes=list(config["coco_vehicle_class_ids"]),
+            conf=float(config["conf"]),
+            iou=float(config["iou"]),
+            imgsz=int(config["imgsz"]),
+            device=device,
+        )
     )
     lines: list[str] = []
     boxes = results[0].boxes
@@ -321,19 +329,19 @@ def run(
             if model is None:
                 if split == "eval":
                     assert_matches_train_run(config, device)
-                print(f"Loading {config['weights']} on {device}", flush=True)
+                weights_path = Path(config["weights"])
+                if not weights_path.is_absolute():
+                    weights_path = ROOT / weights_path
+                print(f"Loading {weights_path} on {device}", flush=True)
                 try:
-                    model = YOLO(config["weights"])
+                    model = YOLO(str(weights_path))
                 except Exception as exc:
                     raise SystemExit(
-                        f"Failed to load weights {config['weights']!r}: {exc}"
+                        f"Failed to load weights {weights_path!r}: {exc}"
                     ) from exc
-                weights_path = Path(getattr(model, "ckpt_path", None) or config["weights"])
-                if not weights_path.is_file():
-                    cwd_candidate = Path(config["weights"])
-                    weights_path = (
-                        cwd_candidate if cwd_candidate.is_file() else Path(config["weights"])
-                    )
+                weights_path = Path(
+                    getattr(model, "ckpt_path", None) or weights_path
+                )
                 append_run_metadata(config, device, weights_path, split=split)
             try:
                 lines = detect_image(model, image, device, config)

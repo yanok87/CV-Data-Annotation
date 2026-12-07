@@ -5,23 +5,30 @@ Writes under artifacts/eval_demo/:
   overlays/*.jpg  — reviewed GT (green) + C preds (red), conf 0.25
   eval_c_demo.mp4 — C on eval.mp4 (downscaled, every 2nd frame)
 
-  python make_eval_demo.py
+  python scripts/evaluation/make_eval_demo.py
 """
 
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 from ultralytics import YOLO
 
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+
 from detector.data import load_yolo_labels_from_zip
 from detector.metrics import xywhn_to_xyxy
+from detector.ultralytics_io import predict_opts
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = PROJECT_ROOT
 OUT = ROOT / "artifacts" / "eval_demo"
 OVERLAYS = OUT / "overlays"
 CKPT = ROOT / "runs" / "compare_abc_checkpoints" / "compact_from_B" / "weights" / "best.pt"
@@ -93,7 +100,7 @@ def make_overlays(model: YOLO) -> list[Path]:
         draw_xywhn(img, gts, GT_COLOR, "GT")
 
         r0 = model.predict(
-            source=str(path), conf=CONF, imgsz=IMGSZ, iou=NMS_IOU, verbose=False
+            **predict_opts(source=str(path), conf=CONF, imgsz=IMGSZ, iou=NMS_IOU)
         )[0]
         preds = []
         if r0.boxes is not None and len(r0.boxes):
@@ -154,7 +161,7 @@ def make_video(model: YOLO) -> Path:
                 idx += 1
                 continue
             r0 = model.predict(
-                source=frame, conf=CONF, imgsz=IMGSZ, iou=NMS_IOU, verbose=False
+                **predict_opts(source=frame, conf=CONF, imgsz=IMGSZ, iou=NMS_IOU)
             )[0]
             plotted = r0.plot()  # BGR with boxes
             small = cv2.resize(plotted, (out_w, out_h), interpolation=cv2.INTER_AREA)

@@ -4,8 +4,8 @@
 Keeps originals + 99 seeded aug copies per source → 3000 train images.
 Val = unaugmented reviewed train_d (copied/symlinked from runs/yolo_dataset).
 
-  python build_aug_dataset.py
-  python build_aug_dataset.py --force
+  python scripts/training/build_aug_dataset.py
+  python scripts/training/build_aug_dataset.py --force
 """
 
 from __future__ import annotations
@@ -14,13 +14,19 @@ import argparse
 import json
 import random
 import shutil
+import sys
 from pathlib import Path
 
 import albumentations as A
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+
+ROOT = PROJECT_ROOT
 SRC = ROOT / "runs" / "yolo_dataset"
 DST = ROOT / "runs" / "yolo_dataset_aug"
 

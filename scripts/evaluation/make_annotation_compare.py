@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Side-by-side initial YOLO vs reviewed CVAT for one frame per clip.
 
-  python make_annotation_compare.py
+  python scripts/evaluation/make_annotation_compare.py
 
 Writes artifacts/annotation_compare/{clip}_side_by_side.jpg
 """
@@ -9,16 +9,22 @@ Writes artifacts/annotation_compare/{clip}_side_by_side.jpg
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+
 from detector.data import load_yolo_labels_from_zip
 from detector.metrics import xywhn_to_xyxy
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = PROJECT_ROOT
 OUT = ROOT / "artifacts" / "annotation_compare"
 FRAMES = ROOT / "data" / "frames"
 MANIFEST = FRAMES / "manifest.csv"

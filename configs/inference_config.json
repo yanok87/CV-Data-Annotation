@@ -1,5 +1,5 @@
 {
-  "weights": "yolo11x.pt",
+  "weights": "src/detector/yolo11x.pt",
   "coco_vehicle_class_ids": [2, 3, 5, 7],
   "export_class_id": 0,
   "export_class_name": "vehicle",

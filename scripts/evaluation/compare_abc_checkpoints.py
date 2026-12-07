@@ -11,15 +11,16 @@ Versions:
   C_ft — post-distillation supervised FT of C on reviewed GT
   C_aug — post-distillation FT of C on Albumentations-expanded GT (~3000)
 
-  python train_abc_models.py
-  python train_abc_models.py --only C_ft
-  python build_aug_dataset.py && python train_abc_models.py --only C_aug
-  python compare_abc_checkpoints.py
+  python scripts/training/train_abc_models.py
+  python scripts/training/train_abc_models.py --only C_ft
+  python scripts/training/build_aug_dataset.py && python scripts/training/train_abc_models.py --only C_aug
+  python scripts/evaluation/compare_abc_checkpoints.py
 """
 
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -27,13 +28,19 @@ import torch
 from ultralytics import YOLO
 from ultralytics.utils.metrics import ap_per_class, box_iou
 
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+
 from detector.data import list_items_by_videos, load_yolo_labels_from_zip
 from detector.metrics import IOU_MATCH, match_frame, xywhn_to_xyxy
+from detector.ultralytics_io import predict_opts
 
 
-ROOT = Path(__file__).resolve().parent
-CFG = ROOT / "detector_config.json"
-INFER_CFG = ROOT / "inference_config.json"
+ROOT = PROJECT_ROOT
+CFG = ROOT / "configs" / "detector_config.json"
+INFER_CFG = ROOT / "configs" / "inference_config.json"
 OUT = ROOT / "runs" / "compare_abc_checkpoints"
 
 # Evaluation protocol (shared)
@@ -49,7 +56,7 @@ COCO_VEHICLE_IDS = [2, 3, 5, 7]
 VERSIONS = {
     "A": {
         "title": "COCO YOLO11x (before adaptation)",
-        "checkpoint": ROOT / "yolo11x.pt",
+        "checkpoint": ROOT / "src" / "detector" / "yolo11x.pt",
         "origin": "Official Ultralytics COCO-pretrained YOLO11x (autolabel weights)",
         "kind": "yolo11x_coco",
     },
@@ -191,12 +198,11 @@ def collect_frame_preds(
     coco_filter: bool,
 ) -> list[tuple[float, float, float, float, float]]:
     """Predict → list of (score, cx, cy, w, h) in original-image YOLO space."""
-    pred_kwargs = dict(
+    pred_kwargs = predict_opts(
         source=str(path),
         conf=conf,
         imgsz=IMGSZ,
         iou=NMS_IOU,
-        verbose=False,
         max_det=10000,
     )
     if coco_filter:

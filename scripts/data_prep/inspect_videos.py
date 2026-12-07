@@ -1,4 +1,7 @@
-"""Run from the project root with Python 3.11 and FFmpeg on PATH."""
+"""Run from the project root with Python 3.11 and FFmpeg on PATH.
+
+  python scripts/data_prep/inspect_videos.py
+"""
 
 import csv
 import json
@@ -7,6 +10,11 @@ import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
 
 
 def inspect_video(path: Path) -> tuple[int, int, Fraction, float]:
@@ -32,7 +40,9 @@ def inspect_video(path: Path) -> tuple[int, int, Fraction, float]:
 def main() -> int:
     if not all(shutil.which(name) for name in ("ffmpeg", "ffprobe")):
         sys.exit("Install FFmpeg with ffprobe and make both available on PATH.")
-    with Path("data/sources.csv").open(newline="", encoding="utf-8-sig") as source:
+    with (PROJECT_ROOT / "data" / "sources.csv").open(
+        newline="", encoding="utf-8-sig"
+    ) as source:
         clips = list(csv.DictReader(source))
     writer = csv.writer(sys.stdout)
     writer.writerow(["filename", "split", "width", "height", "avg_fps", "duration_s"])
@@ -40,7 +50,9 @@ def main() -> int:
     for clip in clips:
         filename = clip["filename"]
         try:
-            width, height, fps, seconds = inspect_video(Path("data/raw") / filename)
+            width, height, fps, seconds = inspect_video(
+                PROJECT_ROOT / "data" / "raw" / filename
+            )
         except (ValueError, KeyError, ZeroDivisionError, subprocess.CalledProcessError) as exc:
             detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
             print(f"{filename}: {detail}", file=sys.stderr)

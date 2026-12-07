@@ -3,7 +3,7 @@
 This note explains the **why** behind the README: the choices I made, and what the numbers showed. Clip tables and the short submission story stay in [`README.md`](README.md). Scores come from [`runs/compare_abc_checkpoints/summary.json`](runs/compare_abc_checkpoints/summary.json) unless I say otherwise.
 
 ```bash
-python compare_abc_checkpoints.py
+python scripts/evaluation/compare_abc_checkpoints.py
 ```
 
 ---
@@ -12,7 +12,7 @@ python compare_abc_checkpoints.py
 
 I needed a single-class **vehicle** detector that ships under **500,000** parameters, built only on the project’s aerial Pexels clips (no VisDrone-style ready datasets, no roadside CCTV). Autolabeling had no size limit, so I used a large YOLO11x for drafts and as a teacher. The compact family that fits the budget is **C / C_ft / C_aug at 438,250** params. The assignment also asks for near / far distance bands (0–200 m and 200–400 m), which pushed me to add a second holdout clip when `eval` alone had no far boxes — details in §7.
 
-Configs used throughout: [`inference_config.json`](inference_config.json), [`detector_config.json`](detector_config.json), [`detector/yolo_vehicle_compact.yaml`](detector/yolo_vehicle_compact.yaml).
+Configs used throughout: [`configs/inference_config.json`](configs/inference_config.json), [`configs/detector_config.json`](configs/detector_config.json), [`src/detector/yolo_vehicle_compact.yaml`](src/detector/yolo_vehicle_compact.yaml).
 
 ---
 
@@ -47,19 +47,19 @@ The story is linear:
 
 | ID | Role | Params | Checkpoint |
 | --- | --- | ---: | --- |
-| **A** | COCO YOLO11x baseline / autolabel | 56,966,176 | [`yolo11x.pt`](yolo11x.pt) |
+| **A** | COCO YOLO11x baseline / autolabel | 56,966,176 | [`src/detector/yolo11x.pt`](src/detector/yolo11x.pt) |
 | **B** | Fine-tuned teacher on reviewed train GT | 56,874,931 | [`.../yolo11x_vehicle_finetuned/weights/best.pt`](runs/compare_abc_checkpoints/yolo11x_vehicle_finetuned/weights/best.pt) |
 | **C** | Compact student (ship) | **438,250** | [`.../compact_from_B/weights/best.pt`](runs/compare_abc_checkpoints/compact_from_B/weights/best.pt) |
 | **C_ft** | Post-distill FT on reviewed GT | 438,250 | [`.../compact_from_B_ft/weights/best.pt`](runs/compare_abc_checkpoints/compact_from_B_ft/weights/best.pt) |
 | **C_aug** | Post-distill FT on offline aug (~3000) | 438,250 | [`.../compact_from_B_aug/weights/best.pt`](runs/compare_abc_checkpoints/compact_from_B_aug/weights/best.pt) |
 
-Architecture for the C family: [`yolo_vehicle_compact.yaml`](detector/yolo_vehicle_compact.yaml) (nano-scale, backbone through P4, Detect on P3+P4, one class). Shared train settings: AdamW, seed 42, `imgsz=1280`, geometric Ultralytics augs off. Entry: [`train_abc_models.py`](train_abc_models.py). Aug dataset: [`build_aug_dataset.py`](build_aug_dataset.py) → flips, small affine moves, color jitter, brightness/contrast (bbox-aware; empty-box retries dropped).
+Architecture for the C family: [`yolo_vehicle_compact.yaml`](src/detector/yolo_vehicle_compact.yaml) (nano-scale, backbone through P4, Detect on P3+P4, one class). Shared train settings: AdamW, seed 42, `imgsz=1280`, geometric Ultralytics augs off. Entry: [`scripts/training/train_abc_models.py`](scripts/training/train_abc_models.py). Aug dataset: [`scripts/training/build_aug_dataset.py`](scripts/training/build_aug_dataset.py) → flips, small affine moves, color jitter, brightness/contrast (bbox-aware; empty-box retries dropped).
 
 ---
 
 ## 5. How I scored
 
-One script does the comparison: [`compare_abc_checkpoints.py`](compare_abc_checkpoints.py). I look at reviewed `train_d` while tuning, and at `eval` only after the fact. AP@0.50 uses a low conf floor (0.001) with NMS 0.7. The working point for precision / recall is **conf 0.25**, matching boxes at IoU ≥ 0.50 (greedy by score). Model A still speaks COCO class ids; B and the C family use a single `vehicle` class. Checkpoint length and conf were chosen on train + `train_d` only.
+One script does the comparison: [`scripts/evaluation/compare_abc_checkpoints.py`](scripts/evaluation/compare_abc_checkpoints.py). I look at reviewed `train_d` while tuning, and at `eval` only after the fact. AP@0.50 uses a low conf floor (0.001) with NMS 0.7. The working point for precision / recall is **conf 0.25**, matching boxes at IoU ≥ 0.50 (greedy by score). Model A still speaks COCO class ids; B and the C family use a single `vehicle` class. Checkpoint length and conf were chosen on train + `train_d` only.
 
 ---
 
@@ -90,7 +90,7 @@ On `train_d`, AP@0.50 drops from A→B (−0.108) and collapses from B→C (−0
 
 ## 7. Distance bands
 
-The assignment wants metrics in 0–200 m and 200–400 m. On aerial Pexels video I do not have surveyed camera height, so I use a **proxy** from box height: assume a 4.5 m object and a 60° vertical field of view, then `d = 4.5 / (h · 2 · tan(30°))`. Those “meters” only reflect how large the box is under that assumption — not real roadside range. Under that proxy, reviewed `eval` boxes sit mostly in the near band (83 GT); almost none were far. So I added `eval_1` and took its 19 in-band far boxes (of 322 reviewed). Script: [`eval_distance_bands.py`](eval_distance_bands.py); dump: [`distance_bands.json`](runs/compare_abc_checkpoints/distance_bands.json).
+The assignment wants metrics in 0–200 m and 200–400 m. On aerial Pexels video I do not have surveyed camera height, so I use a **proxy** from box height: assume a 4.5 m object and a 60° vertical field of view, then `d = 4.5 / (h · 2 · tan(30°))`. Those “meters” only reflect how large the box is under that assumption — not real roadside range. Under that proxy, reviewed `eval` boxes sit mostly in the near band (83 GT); almost none were far. So I added `eval_1` and took its 19 in-band far boxes (of 322 reviewed). Script: [`scripts/evaluation/eval_distance_bands.py`](scripts/evaluation/eval_distance_bands.py); dump: [`distance_bands.json`](runs/compare_abc_checkpoints/distance_bands.json).
 
 I report **detection rate** and **precision** only. False alarms / min and time to first detection need full-rate video timing; here labels are sparse frames (`eval` ≈ 1/s, `eval_1` 10 midpoints), so those two metrics are not meaningful.
 
@@ -108,9 +108,9 @@ Inference ran on both clips. Far-column zeros mean **no boxes at conf 0.25** on 
 ## 8. Reproduce
 
 ```bash
-python train_abc_models.py
-python train_abc_models.py --only C_ft
-python build_aug_dataset.py && python train_abc_models.py --only C_aug
-python compare_abc_checkpoints.py
-python eval_distance_bands.py
+python scripts/training/train_abc_models.py
+python scripts/training/train_abc_models.py --only C_ft
+python scripts/training/build_aug_dataset.py && python scripts/training/train_abc_models.py --only C_aug
+python scripts/evaluation/compare_abc_checkpoints.py
+python scripts/evaluation/eval_distance_bands.py
 ```

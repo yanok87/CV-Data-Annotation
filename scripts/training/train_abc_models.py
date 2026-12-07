@@ -10,11 +10,11 @@ C_aug — post-distillation FT of C on Albumentations-expanded reviewed GT (~300
 
 Split unchanged. Does not touch eval holdout for training.
 
-  python train_abc_models.py              # train B then C
-  python train_abc_models.py --only B
-  python train_abc_models.py --only C     # requires B checkpoint
-  python train_abc_models.py --only C_ft  # requires C checkpoint
-  python train_abc_models.py --only C_aug # requires C + aug dataset
+  python scripts/training/train_abc_models.py              # train B then C
+  python scripts/training/train_abc_models.py --only B
+  python scripts/training/train_abc_models.py --only C     # requires B checkpoint
+  python scripts/training/train_abc_models.py --only C_ft  # requires C checkpoint
+  python scripts/training/train_abc_models.py --only C_aug # requires C + aug dataset
 """
 
 from __future__ import annotations
@@ -22,21 +22,28 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import torch
 import ultralytics
 from ultralytics import YOLO
 
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
+
 from detector.data import list_items_by_videos, load_yolo_labels_from_zip
+from detector.ultralytics_io import predict_opts
 
 
-ROOT = Path(__file__).resolve().parent
-CFG = ROOT / "detector_config.json"
+ROOT = PROJECT_ROOT
+CFG = ROOT / "configs" / "detector_config.json"
 DATA_YAML = ROOT / "runs" / "yolo_dataset" / "data.yaml"
 DATA_YAML_AUG = ROOT / "runs" / "yolo_dataset_aug" / "data.yaml"
-COMPACT_YAML = ROOT / "detector" / "yolo_vehicle_compact.yaml"
-A_WEIGHTS = ROOT / "yolo11x.pt"
+COMPACT_YAML = ROOT / "src" / "detector" / "yolo_vehicle_compact.yaml"
+A_WEIGHTS = ROOT / "src" / "detector" / "yolo11x.pt"
 
 OUT = ROOT / "runs" / "compare_abc_checkpoints"
 B_DIR = OUT / "yolo11x_vehicle_finetuned"
@@ -208,12 +215,13 @@ def write_teacher_labels(teacher: YOLO, train_img_dir: Path, out_lbl_dir: Path) 
     per_frame = {}
     for img in sorted(train_img_dir.glob("*.jpg")):
         r0 = teacher.predict(
-            source=str(img),
-            conf=TEACHER_CONF,
-            imgsz=IMGSZ,
-            iou=TEACHER_NMS_IOU,
-            max_det=10000,
-            verbose=False,
+            **predict_opts(
+                source=str(img),
+                conf=TEACHER_CONF,
+                imgsz=IMGSZ,
+                iou=TEACHER_NMS_IOU,
+                max_det=10000,
+            )
         )[0]
         lines = []
         if r0.boxes is not None and len(r0.boxes):
@@ -464,6 +472,7 @@ def ensure_aug_dataset() -> Path:
         if n >= 3000:
             return DATA_YAML_AUG
     print("Aug dataset missing/incomplete; running build_aug_dataset.build()", flush=True)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from build_aug_dataset import build
 
     return build(force=False)
@@ -579,9 +588,9 @@ def main() -> None:
         "C": str(C_STABLE) if C_STABLE.is_file() else None,
         "C_ft": str(C_FT_STABLE) if C_FT_STABLE.is_file() else None,
         "C_aug": str(C_AUG_STABLE) if C_AUG_STABLE.is_file() else None,
-        "reproduce": "python train_abc_models.py",
-        "reproduce_c_ft": "python train_abc_models.py --only C_ft",
-        "reproduce_c_aug": "python build_aug_dataset.py && python train_abc_models.py --only C_aug",
+        "reproduce": "python scripts/training/train_abc_models.py",
+        "reproduce_c_ft": "python scripts/training/train_abc_models.py --only C_ft",
+        "reproduce_c_aug": "python scripts/training/build_aug_dataset.py && python scripts/training/train_abc_models.py --only C_aug",
     }
     (OUT / "train_summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"

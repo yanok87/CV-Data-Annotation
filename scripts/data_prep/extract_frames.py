@@ -1,4 +1,4 @@
-"""From the repository root: python extract_frames.py
+"""From the repository root: python scripts/data_prep/extract_frames.py
 
 Train clips: divide each video into 10 equal frame intervals and take the
 middle frame of every interval (deterministic). Eval clips: first available
@@ -13,10 +13,16 @@ from __future__ import annotations
 import csv
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import cv2
+
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from detector.paths import PROJECT_ROOT
 
 
 MANIFEST_FIELDS = ["image", "video", "split", "frame_idx", "timestamp_s"]
@@ -189,7 +195,7 @@ def write_manifest(path: Path, rows: list[dict[str, str]]) -> None:
 
 
 def main() -> None:
-    data = Path("data")
+    data = PROJECT_ROOT / "data"
     raw = data / "raw"
     output = data / "frames"
 
